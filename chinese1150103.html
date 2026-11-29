@@ -1119,7 +1119,9 @@ body{padding-bottom:64px}
   const CONFIGS = [];
   const SEL = {};
   /* ❄️ 冬季雪國：第三次段考（檔名 xxx1150103）的島嶼模式改成雪景，第二次段考維持原樣；捷運版不受影響 */
-  const WINTER = +((decodeURIComponent(location.pathname).match(/115010(\d)/) || [])[1] || 0) === 3;
+  /* 捷運版的短站名：各頁設定 short: name => 短名（例：數學「4-1 因式分解法解一元二次方程式」→「4-1 因式分解法」）；島嶼版與卡片維持原名 */
+const SHORTS = [], shortName = n => SHORTS.reduce((a, f) => { try { return f(a) || a; } catch (e) { return a; } }, String(n || ''));
+const WINTER = +((decodeURIComponent(location.pathname).match(/115010(\d)/) || [])[1] || 0) === 3;
   const GRASS = WINTER ? ['#eef5fb', '#fbfdff'] : ['#b7dc9e', '#c4e5aa'], SEA = WINTER ? ['#cfe6f2', '#9ccbe0'] : ['#8fd6df', '#5cb8c9'], SHALLOW = WINTER ? '#eaf5fb' : '#b9ece9', SAND = WINTER ? ['#c3d3de', '#b2c4d1', '#d3e0e8', '#e6eef4'] : ['#d8c69f', '#c9b58b', '#e2d3b0', '#efe3c4'];
 
   /* ---------- 繪圖小工具 ---------- */
@@ -1927,7 +1929,7 @@ body{padding-bottom:64px}
     const sy = narrow ? 128 : 108;
     s += `<g transform="translate(${narrow ? 18 : 40},${sy})"><rect x="0" y="-22" width="44" height="44" rx="11" fill="${M.color}"/><text x="22" y="9" font-size="24" font-weight="900" text-anchor="middle" fill="#fff">${esc(M.code)}</text>
       <text x="58" y="-2" font-size="24" font-weight="900" fill="#1f2433">${esc(M.name)}</text>
-      <text x="58" y="18" font-size="13.5" font-weight="700" fill="#868e96">${M.multi ? '選一條路線出發' : '往 ' + esc(cut(term ? term.name : '', 14)) + '・' + main.filter(i => lit[i]).length + ' / ' + main.length + ' 站亮燈'}</text>
+      <text x="58" y="18" font-size="13.5" font-weight="700" fill="#868e96">${M.multi ? '選一條路線出發' : '往 ' + esc(cut(term ? shortName(term.name) : '', 14)) + '・' + main.filter(i => lit[i]).length + ' / ' + main.length + ' 站亮燈'}</text>
       ${allLit ? `<g transform="translate(${f1(70 + tw(M.name, 24))},-6)"><rect x="0" y="-16" width="108" height="30" rx="15" fill="#fff3bf" stroke="#f59f00" stroke-width="2"/><text x="54" y="5" font-size="14" font-weight="900" text-anchor="middle" fill="#b35c00">🎫 全線通車</text></g>` : ''}</g>`;
     /* 軌道：先白色外框，再依「通車」狀態畫實線或淡線 */
     const segs = []; for (let i = 0; i < n - 1; i++) segs.push([i, i + 1]);
@@ -1946,14 +1948,16 @@ body{padding-bottom:64px}
         : L_ ? `<circle class="pm-glow" r="26" fill="${c}" opacity=".25"/><circle r="19" fill="${c}" stroke="#fff" stroke-width="4"/><path d="M0,-9l2.6,5.4l5.9,.8l-4.3,4.1l1,5.8l-5.2,-2.8l-5.2,2.8l1,-5.8l-4.3,-4.1l5.9,-.8z" fill="#fff"/>`
         : `<circle r="16" fill="#fff" stroke="${c}" stroke-width="6"/>`;
       s += `<g class="pm-isl pm-st${sel === i ? ' sel' : ''}${L_ ? ' lit' : ''}" data-i="${i}" transform="translate(${f1(x)},${f1(y)})" tabindex="0" role="button" aria-label="${esc((code ? code + ' ' : '') + it.name + '：' + it.sub)}${L_ ? '（已亮燈）' : ''}">
-        <circle class="pm-hit" r="40" fill="transparent"/><g class="pm-lift">${mark}${mLabel(code || (it.apart ? '支線' : ''), it.name, it.sub || (L_ ? '已亮燈' : '尚未到站'), c, side, L_)}</g></g>`; });
+        <circle class="pm-hit" r="40" fill="transparent"/><g class="pm-lift">${mark}${mLabel(code || (it.apart ? '支線' : ''), shortName(it.name), it.sub || (L_ ? '已亮燈' : '尚未到站'), c, side, L_)}</g></g>`; });
     if (BR) { const bc = toHex(BR.color || '#f08c00'), bl = BR.stations.map(b => !!b.lit), nl = bl.filter(Boolean).length, code = BR.code || 'B';
       const p0 = BR.stations[0].parent, pp = Lo.pos[p0 >= 0 && p0 < n ? p0 : 0], b0 = bpos[0];
       /* 轉乘通道：由第一集所屬的主線站接到支線起點 */
       const jy = narrow ? b0[1] - 60 : b0[1] - 70;
+      /* 通道先往主線站左側走再往下，避開停在站下方的列車；支線標題放在通道右邊，不被虛線穿過 */
+      const cxw = pp[0] - 50, hxw = cxw >= 20 && cxw <= 420 ? cxw + 20 : 40;
       s += narrow ? `<path d="M${f1(pp[0] - 30)},${f1(pp[1])} H40 V${f1(b0[1])} H${f1(b0[0])}" fill="none" stroke="${bc}" stroke-width="4" stroke-dasharray="3 8" stroke-linecap="round" opacity=".7"/>`
-        : `<path d="M${f1(pp[0])},${f1(pp[1] + 20)} V${f1(jy)} H${f1(b0[0])} V${f1(b0[1])}" fill="none" stroke="${bc}" stroke-width="4" stroke-dasharray="3 8" stroke-linecap="round" opacity=".7"/>`;
-      s += `<g transform="translate(${narrow ? 18 : 40},${f1(narrow ? b0[1] - 92 : b0[1] - 132)})"><rect x="0" y="-18" width="36" height="36" rx="9" fill="${bc}"/><text x="18" y="7" font-size="18" text-anchor="middle">${esc(BR.icon || '🎬')}</text>
+        : `<path d="M${f1(pp[0] - 20)},${f1(pp[1])} H${f1(cxw)} V${f1(jy)} H${f1(b0[0])} V${f1(b0[1])}" fill="none" stroke="${bc}" stroke-width="4" stroke-dasharray="3 8" stroke-linecap="round" opacity=".7"/>`;
+      s += `<g transform="translate(${narrow ? 18 : hxw},${f1(narrow ? b0[1] - 92 : b0[1] - 132)})"><rect x="0" y="-18" width="36" height="36" rx="9" fill="${bc}"/><text x="18" y="7" font-size="18" text-anchor="middle">${esc(BR.icon || '🎬')}</text>
         <text x="48" y="-1" font-size="19" font-weight="900" fill="#1f2433">${esc(BR.name || '支線')}</text><text x="48" y="17" font-size="12.5" font-weight="700" fill="#868e96">${esc(BR.note || '')}${BR.note ? '・' : ''}亮燈 ${nl} / ${bl.length} 站</text>
         ${nl === bl.length ? `<g transform="translate(${f1(60 + tw(BR.name || '支線', 19))},-4)"><rect x="0" y="-14" width="100" height="26" rx="13" fill="#fff3bf" stroke="#f59f00" stroke-width="2"/><text x="50" y="4" font-size="13" font-weight="900" text-anchor="middle" fill="#b35c00">🎫 全線通車</text></g>` : ''}</g>`;
       for (let k = 0; k < bpos.length - 1; k++) { const a = bpos[k], b = bpos[k + 1], on = bl[k] && bl[k + 1];
@@ -1995,7 +1999,7 @@ body{padding-bottom:64px}
   function recordLine(cfg, items) {
     const M = lineMeta(cfg); if (M.multi || !EXAM_N) return;
     const lit = items.map(it => !it.locked && litOf(it.sub)), key = EXAM_N + '|' + M.id;
-    const rec = { name: M.name, st: items.map((it, i) => [cut(it.name, 14), lit[i] ? 1 : 0, it.apart ? 2 : isTerm(it) ? 1 : 0]) };
+    const rec = { name: M.name, st: items.map((it, i) => [cut(shortName(it.name), 14), lit[i] ? 1 : 0, it.apart ? 2 : isTerm(it) ? 1 : 0]) };
     if (cfg.branch) { try { const BR = cfg.branch(items); if (BR && (BR.stations || []).length) rec.br = { name: BR.name || '支線', code: BR.code || 'B', color: toHex(BR.color || '#f08c00'), icon: BR.icon || '', st: BR.stations.map(b => [cut(b.name, 14), b.lit ? 1 : 0]) }; } catch (e) {} }
     const all = jget(LN_KEY); if (JSON.stringify(all[key]) !== JSON.stringify(rec)) { all[key] = rec; jset(LN_KEY, all); }
     if (isMetro() && cfg.branch) { try { const BR = cfg.branch(items), bs = BR.stations || [];
@@ -2266,7 +2270,7 @@ body{padding-bottom:64px}
         if (svg0 && g0 && motionOK()) { sea._zooming = true; zoomInto(svg0, g0, () => { sea._zooming = false; openPanel(box_, i, 'z'); }); return; } }
       const tgS = sea.querySelector('.pm-ov-tr'), tgH = tgS ? tgS.innerHTML : '';
       sea.classList.toggle('pm-metro', isMetro());
-      sea.innerHTML = (isMetro() ? stationSVG(tiles, it.kind, it.color, null, it.name, lineMeta(cfg)) : streetSVG(tiles, it.kind, it.color, null)) + `<div class="pm-ov-tl" data-crumb-slot></div><div class="pm-ov-tr">${tgH}</div><div class="pm-panel" hidden></div>`; crumbSig = '';
+      sea.innerHTML = (isMetro() ? stationSVG(tiles, it.kind, it.color, null, shortName(it.name), lineMeta(cfg)) : streetSVG(tiles, it.kind, it.color, null)) + `<div class="pm-ov-tl" data-crumb-slot></div><div class="pm-ov-tr">${tgH}</div><div class="pm-panel" hidden></div>`; crumbSig = '';
       if (keep === 'z' || (keep && PENDING)) arrive(sea.querySelector('svg'));
       requestAnimationFrame(() => { try { crumbTick(); } catch (e) {} });
       if (!keep) { try { sea.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (e) {} const g = sea.querySelector('.pm-bld'); if (g) g.focus({ preventScroll: true }); }
@@ -2478,7 +2482,7 @@ body{padding-bottom:64px}
   function crumbTick() {
     if (!CRUMBS) return;
     let list = []; try { list = CRUMBS() || []; } catch (e) { list = []; }
-    const all = [{ label: '🌏 全景', href: hubHref() }].concat(list).map(c => isMetro() ? Object.assign({}, c, { label: String(c.label).replace(/島全圖$/, '線').replace(/島$/, '線').replace(/\s*街區$/, '站') }) : c);
+    const all = [{ label: '🌏 全景', href: hubHref() }].concat(list).map(c => isMetro() ? Object.assign({}, c, { label: (l => /\s*街區$/.test(l) ? shortName(l.replace(/\s*街區$/, '')) + '站' : shortName(l).replace(/島全圖$/, '線').replace(/島$/, '線'))(String(c.label)) }) : c);
     /* 有地圖在畫面上時，位置列放在地圖左上角；作答等沒有地圖的畫面，放在左下角（作答背景的海面上） */
     const slot = [...document.querySelectorAll('.pe-map [data-crumb-slot]')].find(e => e.parentElement && e.parentElement.offsetParent !== null);
     let nav = document.getElementById('pe-crumb');
@@ -2584,7 +2588,7 @@ body{padding-bottom:64px}
       DRILL[key] = idx; SEL[key] = null; if (box_) box_.dataset.sig = ''; schedule(); },
     drilled(key) { const box_ = document.querySelector(`.pe-map[data-pm="${key}"]`), d = DRILL[key]; return (box_ && box_._items && d != null && box_._items[d]) ? box_._items[d].name : null; },
     zoomTo(el, then) { const svg = el && el.closest && el.closest('svg'); zoomInto(svg, el, then); },
-    add(cfg) { CONFIGS.push(cfg); schedule(); }, district(cfg) { DCONFIGS.push(cfg); schedule(); }, scene(cfg) { SCENE = cfg; sceneSchedule(); }, refresh: schedule, kinds: Object.keys(L) };
+    add(cfg) { CONFIGS.push(cfg); if (typeof cfg.short === 'function') SHORTS.push(cfg.short); schedule(); }, district(cfg) { DCONFIGS.push(cfg); schedule(); }, scene(cfg) { SCENE = cfg; sceneSchedule(); }, refresh: schedule, kinds: Object.keys(L) };
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start);
 })();
 

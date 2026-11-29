@@ -390,7 +390,7 @@ const PAGES = [
   { exam: 3, subject: 'english', stations: ['Lesson 5', 'Lesson 6', 'Review 3', '*模擬段考'], file: 'english1150103.html', status: 'ready',
     title: '課文闖關', range: 'Lesson 5・Lesson 6・Review 3',
     tags: ['字彙', '文法', '看地圖問路', '翻譯', '改寫', '閱讀'] },
-  { exam: 3, subject: 'math', stations: ['4-1 因式分解法', '4-2 配方法與公式解', '4-3 應用問題', '5-1 相對次數', '5-2 累積次數', '5-3 累積相對次數', '第4章 總習題', '第5章 總習題', '*魔王關'], branch: { name: '動畫支線', code: 'A', icon: '🎬', color: '#f08c00', n: 9 }, file: 'math1150103.html', status: 'ready',
+  { exam: 3, subject: 'math', stations: ['4-1 因式分解法', '4-2 配方法・公式解', '4-3 應用問題', '5-1 相對次數', '5-2 累積次數', '5-3 累積相對次數', '第4章 總習題', '第5章 總習題', '*魔王關'], branch: { name: '動畫支線', code: 'A', icon: '🎬', color: '#f08c00', n: 9 }, file: 'math1150103.html', status: 'ready',
     title: '數學闖關基地', range: '4-1 因式分解法解一元二次方程式 ～ 第 5 章 統計資料處理',
     tags: ['課本例題', '習作', '速測', '章末總習題', '魔王關'] },
   { exam: 3, subject: 'science', stations: ['第5章 溫度與熱', '第6章 探索物質組成', '*段考模擬', '習作練習'], file: 'science1150103.html', status: 'ready',
@@ -853,7 +853,7 @@ function islandMap(e, list) {
 
 /* =====================================================================
    🚇 捷運路線圖（第三種顯示，2026-11-28；島嶼版不變）
-   - 每科一條路線，由中央「段考中心站」出發；國文線與成語線在國文線第 2 站轉乘，公民、歷史、地理三線共用「社會轉乘站」
+   - 每科一條路線，由中央「段考中心站」出發；國文線與成語線在「語文轉乘」站相接（中心站與國文線第 1 站之間），公民、歷史、地理三線共用「社會轉乘站」
    - 站名與亮燈情況讀各科頁存下的 pe115:lines（學生去過該科才有）；沒有紀錄時用 PAGES 的 stations 顯示站名
    - 整條線每站都亮燈 → 各科頁頒發「全線通車紀念票」（pe115:tickets），這裡的「🎫 票夾」可以看收集了幾張
    ===================================================================== */
@@ -873,6 +873,7 @@ function along(pts, m, d0) {
     return { x: a[0] + (b[0] - a[0]) * u, y: a[1] + (b[1] - a[1]) * u, hz: Math.abs(b[1] - a[1]) < 1 }; };
   return Array.from({ length: m }, (_, i) => at(m > 1 ? d0 + (tot - d0) * i / (m - 1) : tot));
 }
+const MATH_LOOP = true;   // 入口路線圖的數學線：true＝U 形繞圈（兩排），false＝一條直線
 function metroMap(e, list) {
   const byId = Object.fromEntries(list.map(p => [p.subject, p])), tk = jget('pe115:tickets'), tall = mapMode() === 'tall';
   WIN_ = false; document.documentElement.classList.remove('hub-winter');
@@ -881,20 +882,28 @@ function metroMap(e, list) {
   const BRH = (() => { const L_ = lines.math; if (!L_ || !L_.ready) return null; const rec = jget('pe115:lines')[e.n + '|math'];
     if (rec && rec.br && rec.br.st && rec.br.st.length) return { ...rec.br, st: rec.br.st.map(([nm, lit]) => ({ nm, lit: !!lit })) };
     const b = L_.p.branch; return b && b.n ? { name: b.name, code: b.code, icon: b.icon, color: b.color, st: Array.from({ length: b.n }, (_, k) => ({ nm: '第 ' + (k + 1) + ' 集', lit: false })) } : null; })();
-  const W = tall ? 640 : 1200, H = tall ? 200 + Object.keys(lines).length * 128 + 110 + (BRH ? 64 : 0) : 790;
+  const W = tall ? 640 : 1200, H = tall ? 200 + Object.keys(lines).length * 128 + 110 + (BRH ? 64 : 0) : 820;
   let s = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${e.name}捷運路線圖：點路線進入各科練習">
     <defs><pattern id="mgrid" width="40" height="40" patternUnits="userSpaceOnUse"><path d="M40,0H0V40" fill="none" stroke="#edf0f3" stroke-width="1"/></pattern></defs>
     <rect width="${W}" height="${H}" fill="#fbfcfd"/><rect width="${W}" height="${H}" fill="url(#mgrid)"/>`;
   const geo = {};   // 每條線的折線與各站座標
   if (!tall) {
-    const C = [600, 395], T = [600, 478];
-    const P = { chinese: [C, [140, 395]], english: [C, [600, 70]], math: [C, [1130, 395]], science: [C, [660, 335], [860, 175], [1110, 175]],
-      civics: [T, [520, 558], [370, 708]], history: [T, [600, 765]], geography: [T, [680, 558], [830, 708]] };
-    Object.entries(P).forEach(([id, pts]) => { const L_ = lines[id]; if (!L_) return; geo[id] = { pts, st: along(pts, L_.st.length, id === 'chinese' || id === 'math' ? 150 : id === 'english' ? 95 : id === 'history' ? 150 : 70) }; });
-    if (lines.idioms) { const a = geo.chinese && geo.chinese.st[1] ? geo.chinese.st[1] : { x: 420, y: 395 };
-      const pts = [[a.x, a.y], [a.x, 325], [a.x - 105, 220], [120, 220]]; geo.idioms = { pts, st: along(pts, lines.idioms.st.length, 75), from: a }; }
+    /* 2026-11-29 版面調整：中心站往左移，數學線與動畫支線拿到右半邊整片空間；社會三線改往左下展開 */
+    const C = [560, 330], T = [420, 470];
+    const P = { chinese: [C, [80, 330]], english: [C, [560, 60]], math: [C, [1170, 330]], science: [C, [620, 270], [750, 140], [1130, 140]],
+      civics: [T, [340, 550], [160, 730]], history: [T, [420, 760]], geography: [T, [500, 550], [650, 700]] };
+    Object.entries(P).forEach(([id, pts]) => { const L_ = lines[id]; if (!L_) return; geo[id] = { pts, st: along(pts, L_.st.length, id === 'chinese' ? (lines.idioms ? 190 : 150) : id === 'math' ? (BRH ? 200 : 150) : id === 'science' ? 175 : id === 'english' ? 95 : id === 'history' ? 150 : 70) }; });
+    /* 數學線 U 形繞圈：上排往右、彎下來、下排往回走；站名上排朝上、下排朝下 */
+    if (MATH_LOOP && lines.math) { const nm = lines.math.st.length, tn = Math.ceil(nm / 2), X0 = 730, DX = 88, Y1 = 330, Y2 = 480, R = (Y2 - Y1) / 2;
+      const XE = X0 + DX * (tn - 1), arc = Array.from({ length: 17 }, (_, i) => { const t = Math.PI * i / 16; return [XE + R * Math.sin(t), Y1 + R - R * Math.cos(t)]; });
+      const st = Array.from({ length: nm }, (_, k) => k < tn ? { x: X0 + DX * k, y: Y1, hz: true } : { x: XE - DX * (k - tn), y: Y2, hz: true });
+      geo.math = { pts: [C, [XE, Y1], ...arc.slice(1, -1), [XE, Y2], [st[nm - 1].x, Y2]], st, loop: true,
+        segD: k => k === tn - 1 ? `M${XE},${Y1} A${R},${R} 0 0 1 ${XE},${Y2}` : null }; }
+    /* 成語線從國文線上的「語文轉乘」站接出（在中心站與國文線第 1 站之間，不和任何一課重疊） */
+    if (lines.idioms) { const a = { x: 445, y: 330 };
+      const pts = [[a.x, a.y], [a.x, 260], [a.x - 105, 155], [100, 155]]; geo.idioms = { pts, st: along(pts, lines.idioms.st.length, 75), from: a }; }
     /* 社會轉乘通道 */
-    s += `<path d="M${C[0]},${C[1]} L${T[0]},${T[1]}" stroke="#fff" stroke-width="22"/><path d="M${C[0]},${C[1]} L${T[0]},${T[1]}" stroke="#868e96" stroke-width="10"/>`;
+    s += `<path d="M${C[0]},${C[1]} L${T[0]},${T[1]}" stroke="#fff" stroke-width="22" stroke-linecap="round"/><path d="M${C[0]},${C[1]} L${T[0]},${T[1]}" stroke="#868e96" stroke-width="10" stroke-linecap="round"/>`;
   } else {
     let y = 200; SUBJECTS.forEach(sj => { const L_ = lines[sj.id]; if (!L_) return; const pts = [[150, y], [604, y]]; geo[sj.id] = { pts, st: along(pts, L_.st.length, 70), row: y }; y += 128 + (sj.id === 'math' && BRH ? 64 : 0); });
     const ys = Object.values(geo).map(g => g.row); s += `<path d="M92,96 L92,${Math.max(...ys)}" stroke="#fff" stroke-width="20"/><path d="M92,96 L92,${Math.max(...ys)}" stroke="#868e96" stroke-width="8"/>`;
@@ -907,24 +916,27 @@ function metroMap(e, list) {
     s += `<g class="isl mline${SEL === id ? ' sel' : ''}" data-isl="${id}" tabindex="0" role="button" aria-label="${esc(L_.sj.name)}線：${L_.ready ? (allLit ? '全線通車' : main.filter(x => x.lit).length + ' / ' + main.length + ' 站亮燈') : STATUS_TEXT[L_.p.status]}">`;
     s += `<path d="${path(g.pts)}" fill="none" stroke="transparent" stroke-width="44" stroke-linecap="round"/><path d="${path(g.pts)}" fill="none" stroke="#fff" stroke-width="20" stroke-linecap="round" stroke-linejoin="round"/>`;
     s += `<path d="${path(g.pts)}" fill="none" stroke="${L_.ready ? shade(c, 0.72) : '#e9ecef'}" stroke-width="12" stroke-linecap="round" stroke-linejoin="round" ${L_.ready ? '' : 'stroke-dasharray="4 10"'}/>`;
-    for (let k = 0; k < sts.length - 1; k++) if (L_.st[k].lit && L_.st[k + 1].lit && !L_.st[k + 1].apart)
+    for (let k = 0; k < sts.length - 1; k++) if (L_.st[k].lit && L_.st[k + 1].lit && !L_.st[k + 1].apart && g.segD && g.segD(k)) s += `<path d="${g.segD(k)}" fill="none" stroke="${c}" stroke-width="12" stroke-linecap="round"/>`;
+    else if (L_.st[k].lit && L_.st[k + 1].lit && !L_.st[k + 1].apart)
       s += `<path d="M${f1(sts[k].x)},${f1(sts[k].y)} L${f1(sts[k + 1].x)},${f1(sts[k + 1].y)}" stroke="${c}" stroke-width="12" stroke-linecap="round"/>`;
     if (L_.st[0] && L_.st[0].lit) s += `<path d="M${f1(g.pts[0][0])},${f1(g.pts[0][1])} L${f1(sts[0].x)},${f1(sts[0].y)}" stroke="${c}" stroke-width="12" stroke-linecap="round"/>`;
     if (allLit) s += `<path d="${path(g.pts)}" fill="none" stroke="#ffd43b" stroke-width="3" stroke-dasharray="2 9" stroke-linecap="round"/>`;
     sts.forEach((q, k) => { const st = L_.st[k], big = st.term; let side;
-      if (tall) side = k % 2 ? 'up' : 'down'; else if (q.hz) side = (id === 'chinese' ? k % 2 === 0 : k % 2 === 1) ? 'up' : 'down'; else side = { idioms: 'l', civics: 'l' }[id] || 'r';
+      if (tall) side = k % 2 ? 'up' : 'down'; else if (g.loop) side = q.y < 400 ? 'up' : 'down'; else if (q.hz) side = (id === 'chinese' && !geo.idioms ? k % 2 === 0 : k % 2 === 1) ? 'up' : 'down'; else side = { idioms: 'l', civics: 'l', history: 'l' }[id] || 'r';
       s += `<g transform="translate(${f1(q.x)},${f1(q.y)})">`;
       s += !L_.ready ? `<circle r="9" fill="#fff" stroke="#ced4da" stroke-width="4"/>`
         : big ? `<circle r="15" fill="${st.lit ? c : '#fff'}" stroke="${c}" stroke-width="5"/><text y="6" font-size="15" text-anchor="middle">${id === 'math' ? '👾' : '🏆'}</text>`
         : st.apart ? `<rect x="-11" y="-11" width="22" height="22" rx="6" fill="${st.lit ? c : '#fff'}" stroke="${c}" stroke-width="4"/>`
         : st.lit ? `<circle r="12" fill="${c}" stroke="#fff" stroke-width="3"/>` : `<circle r="9" fill="#fff" stroke="${c}" stroke-width="5"/>`;
-      if (!tall && geo.idioms && id === 'chinese' && k === 1) s += `<rect x="-17" y="-12" width="34" height="24" rx="12" fill="#fff" stroke="#1f2433" stroke-width="3"/>`;
       const t0 = String(st.nm).split(/\s+/), nm = tall ? (t0.length > 1 && !/^[A-Za-z]+$/.test(t0[0]) ? t0[0] : cutS(st.nm, /^[\x00-\xff]+$/.test(st.nm) ? 9 : 5)) : cutS(st.nm, 9), fs = tall ? 15 : 13.5;
-      if (BRH && !tall && id === 'math' && k === 0) side = 'dl';   // 支線從第 1 站往下接出，站名移到左下
       const tx = side === 'r' ? 20 : side === 'l' ? -20 : side === 'dl' ? -10 : 0, ty = side === 'up' ? -(big ? 24 : 18) : side === 'down' || side === 'dl' ? (big ? 34 : 28) : 5;
-      s += `<text x="${tx}" y="${ty}" font-size="${fs}" font-weight="700" text-anchor="${side === 'r' ? 'start' : side === 'l' || side === 'dl' ? 'end' : 'middle'}" fill="${L_.ready ? '#212529' : '#adb5bd'}">${esc(nm)}</text></g>`; });
+      /* 站很密的水平線（數學 8～9 站）：「4-1」與名稱分兩行，避免相鄰站名重疊 */
+      const two = !tall && q.hz && sts.length >= 8 && t0.length > 1 && [...t0[0]].length <= 4;
+      if (two) { const l2 = cutS(t0.slice(1).join(' '), 7), y1 = side === 'up' ? ty - 15 : ty, y2 = side === 'up' ? ty : ty + 15;
+        s += `<text text-anchor="middle" font-weight="700" fill="${L_.ready ? '#212529' : '#adb5bd'}"><tspan x="0" y="${y1}" font-size="12" font-weight="900" fill="${L_.ready ? c : '#adb5bd'}">${esc(t0[0])}</tspan><tspan x="0" y="${y2}" font-size="13">${esc(l2)}</tspan></text></g>`; }
+      else s += `<text x="${tx}" y="${ty}" font-size="${fs}" font-weight="700" text-anchor="${side === 'r' ? 'start' : side === 'l' || side === 'dl' ? 'end' : 'middle'}" fill="${L_.ready ? '#212529' : '#adb5bd'}">${esc(nm)}</text></g>`; });
     /* 路線牌 */
-    const [bx, by] = tall ? [20, g.row] : { chinese: [70, 322], idioms: [70, 178], english: [520, 70], math: BRH ? [960, 322] : [990, 494], science: [700, 172], civics: [300, 735], history: [520, 765], geography: [880, 735] }[id] || g.pts[g.pts.length - 1];
+    const [bx, by] = tall ? [20, g.row] : { chinese: [70, 257], idioms: [70, 113], english: [480, 70], math: [1070, 262], science: [870, 82], civics: [60, 775], history: [330, 795], geography: [690, 750] }[id] || g.pts[g.pts.length - 1];
     const lv = levelOf(L_.p.file, L_.sj.part);
     if (tall) s += `<rect x="${bx}" y="${by - 20}" width="40" height="40" rx="10" fill="${c}"/><text x="${bx + 20}" y="${by + 8}" font-size="22" font-weight="900" text-anchor="middle" fill="#fff">${LINE_CODE[id]}</text>
       <text x="${bx}" y="${by + 40}" font-size="13" font-weight="800" fill="${L_.ready ? '#495057' : '#adb5bd'}">${esc(L_.sj.name)}線</text>`;
@@ -933,8 +945,10 @@ function metroMap(e, list) {
     s += `</g>`; });
   /* 🎬 支線：從數學線第 1 站接出，每集一個方塊站（看過就亮燈），點支線同樣進入數學頁 */
   if (BRH && geo.math) { const g = geo.math, q0 = g.st[0], bc = BRH.color || '#f08c00', m = BRH.st.length, nl = BRH.st.filter(x => x.lit).length, btk = tk[e.n + '|math-' + (BRH.code || 'A')];
-    const pts = tall ? [[g.pts[0][0], g.row], [g.pts[0][0], g.row + 64], [604, g.row + 64]] : [[q0.x, q0.y], [q0.x, 470], [1150, 470]];
-    const bs = along(pts, m, tall ? 64 + 50 : (470 - q0.y) + 40);
+    const JX = 680;   // 動畫支線從中心站與數學線第 1 站之間的「動畫轉乘」站接出，不和 4-1 重疊
+    const BY = g.loop ? 590 : 430;   // 繞圈版：支線放在 U 形下方
+    const pts = tall ? [[g.pts[0][0], g.row], [g.pts[0][0], g.row + 64], [604, g.row + 64]] : [[JX, q0.y], [JX, BY], [1170, BY]];
+    const bs = along(pts, m, tall ? 64 + 50 : (BY - q0.y) + 80);
     s += `<g class="isl mline mbranch${SEL === 'math' ? ' sel' : ''}" data-isl="math" tabindex="0" role="button" aria-label="${esc(BRH.name)}：已看 ${nl} / ${m} 集">`;
     s += `<path d="${path(pts)}" fill="none" stroke="transparent" stroke-width="36"/><path d="${path(pts)}" fill="none" stroke="#fff" stroke-width="14" stroke-linejoin="round"/>`;
     s += `<path d="${path(pts)}" fill="none" stroke="${shade(bc, 0.6)}" stroke-width="7" stroke-linejoin="round" stroke-dasharray="${btk ? '0' : '10 6'}"/>`;
@@ -942,13 +956,15 @@ function metroMap(e, list) {
     bs.forEach((q, k) => { const lit = BRH.st[k].lit;
       s += `<g transform="translate(${f1(q.x)},${f1(q.y)})"><title>${esc(BRH.st[k].nm)}${lit ? '（已看）' : ''}</title><rect x="-11" y="-11" width="22" height="22" rx="6" fill="${lit ? bc : '#fff'}" stroke="${bc}" stroke-width="3.5"/>
         <text y="4.5" font-size="12" font-weight="900" text-anchor="middle" fill="${lit ? '#fff' : bc}">${k + 1}</text></g>`; });
-    const [lx, ly] = tall ? [20, g.row + 69] : [bs[0].x - 10, 506];
+    const [lx, ly] = tall ? [20, g.row + 69] : [bs[0].x - 10, BY + 36];
     s += `<text x="${lx}" y="${ly}" font-size="${tall ? 13 : 14}" font-weight="800" fill="${shade(bc, -0.25)}">${BRH.icon || '🎬'} ${esc(BRH.name)}${tall ? '' : `<tspan font-weight="700" fill="#868e96">・已看 ${nl} / ${m} 集</tspan>`}${btk ? ' 🎫' : ''}</text>`;
     if (tall) s += `<text x="20" y="${g.row + 86}" font-size="12" font-weight="700" fill="#868e96">${nl} / ${m} 集</text>`;
     s += `</g>`; }
   /* 中央車站與轉乘站 */
-  const [cx, cy] = tall ? [92, 96] : [600, 395], open = list.filter(p => p.status === 'ready'), nt = Object.keys(lines).filter(id => lines[id].tk).length;
-  if (!tall) s += `<rect x="584" y="466" width="32" height="24" rx="12" fill="#fff" stroke="#1f2433" stroke-width="3"/><text x="626" y="484" font-size="13" font-weight="800" fill="#495057">社會轉乘</text>`;
+  const [cx, cy] = tall ? [92, 96] : [560, 330], open = list.filter(p => p.status === 'ready'), nt = Object.keys(lines).filter(id => lines[id].tk).length;
+  if (!tall) s += `<rect x="404" y="458" width="32" height="24" rx="12" fill="#fff" stroke="#1f2433" stroke-width="3"/><text x="394" y="475" font-size="13" font-weight="800" text-anchor="end" fill="#495057">社會轉乘</text>`;
+  if (!tall && BRH && geo.math) s += `<rect x="664" y="318" width="32" height="24" rx="12" fill="#fff" stroke="#1f2433" stroke-width="3"/>`;
+  if (!tall && geo.idioms) { const a = geo.idioms.from; s += `<rect x="${a.x - 16}" y="${a.y - 12}" width="32" height="24" rx="12" fill="#fff" stroke="#1f2433" stroke-width="3"/><text x="${a.x - 12}" y="${a.y - 24}" font-size="13" font-weight="800" text-anchor="end" fill="#495057">語文轉乘</text>`; }
   s += `<g transform="translate(${cx},${cy})"><rect x="${tall ? -60 : -78}" y="-36" width="${tall ? 290 : 156}" height="72" rx="36" fill="#fff" stroke="#1f2433" stroke-width="4"/>
     <text x="${tall ? 75 : 0}" y="-10" font-size="12" font-weight="900" text-anchor="middle" fill="#e03131" letter-spacing="3">${e.stage}</text>
     <text x="${tall ? 75 : 0}" y="14" font-size="20" font-weight="900" text-anchor="middle" fill="#1f2433">段考中心站</text>
