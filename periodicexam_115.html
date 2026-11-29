@@ -396,11 +396,11 @@ const PAGES = [
   { exam: 3, subject: 'science', stations: ['第5章 溫度與熱', '第6章 探索物質組成', '*段考模擬', '習作練習'], file: 'science1150103.html', status: 'ready',
     title: '習作練習', range: '第5章 溫度與熱・第6章 探索物質組成',
     tags: ['學習路線', '重點卡', '11 個小單元', '段考模擬', '習作分章＋總複習'] },
-  { exam: 3, subject: 'civics', stations: ['第5課 我國的地方政府', '第6課 政治參與及投票', '*段考模擬卷'], file: 'social1150103.html', status: 'ready',
+  { exam: 3, subject: 'civics', stations: ['第5課 地方政府', '第6課 政治參與・投票', '講義補充', '*段考模擬卷'], file: 'social1150103.html', status: 'ready',
     title: '互動式測驗系統', range: '第 5～6 課＋模擬卷', tags: ['我國的地方政府', '民主社會的政治參與及投票', '重點卡＋速答', '情境分類', '習作複習', '模擬卷'] },
-  { exam: 3, subject: 'history', stations: ['第5課 西力衝擊下的晚清變革', '第6課 晚清的社會文化變遷', '*段考模擬卷'], file: 'social1150103.html', status: 'ready',
+  { exam: 3, subject: 'history', stations: ['4-3 東西文化交流', '第5課 晚清變革', '第6課 社會文化變遷', '*段考模擬卷'], file: 'social1150103.html', status: 'ready',
     title: '互動式測驗系統', range: '4-3～第 6 課＋模擬卷', tags: ['東西文化的交流與影響', '西力衝擊下的晚清變革', '晚清的社會文化變遷', '重點卡＋速答', '時光任務', '習作複習', '模擬卷'] },
-  { exam: 3, subject: 'geography', stations: ['第5課 東北亞的自然環境', '第6課 東北亞的經濟發展', '*段考模擬卷'], file: 'social1150103.html', status: 'ready',
+  { exam: 3, subject: 'geography', stations: ['第5課 東北亞自然', '第6課 東北亞經濟', '*段考模擬卷'], file: 'social1150103.html', status: 'ready',
     title: '互動式測驗系統', range: '第 5～6 課＋模擬卷', tags: ['東北亞的自然環境', '東北亞的經濟發展', '重點卡＋速答', '地圖偵探', '習作複習', '模擬卷'] }
 ];
 
@@ -931,9 +931,9 @@ function metroMap(e, list) {
       const t0 = String(st.nm).split(/\s+/), nm = tall ? (t0.length > 1 && !/^[A-Za-z]+$/.test(t0[0]) ? t0[0] : cutS(st.nm, /^[\x00-\xff]+$/.test(st.nm) ? 9 : 5)) : cutS(st.nm, 9), fs = tall ? 15 : 13.5;
       const tx = side === 'r' ? 20 : side === 'l' ? -20 : side === 'dl' ? -10 : 0, ty = side === 'up' ? -(big ? 24 : 18) : side === 'down' || side === 'dl' ? (big ? 34 : 28) : 5;
       /* 站很密的水平線（數學 8～9 站）：「4-1」與名稱分兩行，避免相鄰站名重疊 */
-      const two = !tall && q.hz && sts.length >= 8 && t0.length > 1 && [...t0[0]].length <= 4;
-      if (two) { const l2 = cutS(t0.slice(1).join(' '), 7), y1 = side === 'up' ? ty - 15 : ty, y2 = side === 'up' ? ty : ty + 15;
-        s += `<text text-anchor="middle" font-weight="700" fill="${L_.ready ? '#212529' : '#adb5bd'}"><tspan x="0" y="${y1}" font-size="12" font-weight="900" fill="${L_.ready ? c : '#adb5bd'}">${esc(t0[0])}</tspan><tspan x="0" y="${y2}" font-size="13">${esc(l2)}</tspan></text></g>`; }
+      const two = !tall && t0.length > 1 && [...t0[0]].length <= 4 && ((q.hz && sts.length >= 8) || [...String(st.nm)].length > 9);   // 太長的站名也分兩行（例：第6課／政治參與・投票）
+      if (two) { const sd = side === 'r' || side === 'l', l2 = cutS(t0.slice(1).join(' '), sd ? 9 : 7), y1 = side === 'up' ? ty - 15 : sd ? ty - 8 : ty, y2 = side === 'up' ? ty : sd ? ty + 8 : ty + 15, xx = sd ? tx : 0;
+        s += `<text text-anchor="${side === 'r' ? 'start' : side === 'l' ? 'end' : 'middle'}" font-weight="700" fill="${L_.ready ? '#212529' : '#adb5bd'}"><tspan x="${xx}" y="${y1}" font-size="12" font-weight="900" fill="${L_.ready ? c : '#adb5bd'}">${esc(t0[0])}</tspan><tspan x="${xx}" y="${y2}" font-size="13">${esc(l2)}</tspan></text></g>`; }
       else s += `<text x="${tx}" y="${ty}" font-size="${fs}" font-weight="700" text-anchor="${side === 'r' ? 'start' : side === 'l' || side === 'dl' ? 'end' : 'middle'}" fill="${L_.ready ? '#212529' : '#adb5bd'}">${esc(nm)}</text></g>`; });
     /* 路線牌 */
     const [bx, by] = tall ? [20, g.row] : { chinese: [70, 257], idioms: [70, 113], english: [480, 70], math: [1070, 262], science: [870, 82], civics: [60, 775], history: [330, 795], geography: [690, 750] }[id] || g.pts[g.pts.length - 1];
