@@ -347,6 +347,14 @@ footer{margin:40px 0 30px; color:var(--muted); font-size:.85rem; text-align:cent
 .ep-avatar-large{width:112px;height:104px}
 .ep-overview{grid-template-columns:112px 1fr}
 @media(max-width:560px){.ep-zodiac{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}}
+/* 練習頁框（2026-12-03 補上）：點路線／島嶼後，各科練習頁以全螢幕框開在入口之上，摺紙夥伴留在右下角陪練 */
+.ep-practice{position:fixed;inset:0;z-index:40;display:flex;flex-direction:column;background:#fff}
+.ep-practice>button{display:none}
+.ep-practice iframe{flex:1;width:100%;height:100%;border:0;background:#fff}
+html.ep-in-practice,html.ep-in-practice body{overflow:hidden}
+html.ep-in-practice .ep-floater .ep-avatar{width:112px;height:104px;border-radius:20px}
+html.ep-in-practice .ep-caption{display:none}
+@media(max-width:600px){html.ep-in-practice .ep-floater .ep-avatar{width:76px;height:70px;border-radius:14px}}
 </style>
 </head>
 <body>
@@ -1762,7 +1770,8 @@ arriveHub();
   }
   function backToHub() {
     leavePractice();
-    if (history.state?.petSubject) history.back();
+    /* 練習頁框裡換過頁時，瀏覽器歷程會夾著框內的紀錄，history.back() 不一定退回入口；改成直接把目前這筆標成入口 */
+    if (history.state?.petSubject) history.replaceState(null, '', location.href);
   }
   function showPractice(href, addHistory) {
     const url = new URL(href, document.baseURI);
