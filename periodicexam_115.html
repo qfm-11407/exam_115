@@ -1820,5 +1820,42 @@ arriveHub();
   renderSummary();
 })();
 </script>
+<!-- 💬 給設計者建議（2026-12-03）：Google 表單在 qfm1410700@mail.qfm.kh.edu.tw；按下時自動帶入「哪一科」與「頁面資訊」 -->
+<style>
+.fb-btn{position:fixed; left:16px; bottom:16px; z-index:45; display:inline-flex; align-items:center; gap:6px; padding:9px 14px; border-radius:999px;
+  background:var(--card); color:var(--ink); border:1.5px solid var(--line); box-shadow:0 6px 18px rgba(31,36,51,.16); font-weight:800; font-size:.92rem; text-decoration:none; cursor:pointer}
+.fb-btn:hover{border-color:#4c6ef5; color:#364fc7}
+.fb-btn:focus-visible{outline:3px solid #4c6ef5; outline-offset:2px}
+.fb-btn .fb-ico{font-size:1.1rem; line-height:1}
+html.ep-in-practice .fb-btn{bottom:72px; padding:0; width:40px; height:40px; justify-content:center}   /* 練習頁框裡：縮成圓鈕，讓出左下角的「◀ 回」 */
+html.ep-in-practice .fb-btn .fb-txt{display:none}
+@media (max-width:600px){ .fb-btn{left:10px; bottom:10px; padding:0; width:44px; height:44px; justify-content:center} .fb-btn .fb-txt{display:none} html.ep-in-practice .fb-btn{bottom:64px; width:38px; height:38px} }
+@media print{ .fb-btn{display:none} }
+</style>
+<a class="fb-btn" id="fbBtn" href="https://docs.google.com/forms/d/e/1FAIpQLScxDRtoKKemxm7u7j60jOOG9XCBLIqnPxRQnuM2VtLCqb6m3w/viewform" target="_blank" rel="noopener" title="給設計者建議（開新分頁填 Google 表單）" aria-label="給設計者建議（開新分頁填 Google 表單）"><span class="fb-ico" aria-hidden="true">💬</span><span class="fb-txt">給設計者建議</span></a>
+<script>
+(() => {
+  const FORM = 'https://docs.google.com/forms/d/e/1FAIpQLScxDRtoKKemxm7u7j60jOOG9XCBLIqnPxRQnuM2VtLCqb6m3w/viewform';
+  const E_SUBJECT = 'entry.440039407', E_INFO = 'entry.971961847';   // 「哪一科？」「頁面資訊」
+  const SUBJ = { chinese: '國文', idioms: '成語', english: '英文', math: '數學', science: '理化', civics: '公民', history: '歷史', geography: '地理' };
+  const VIEW = { map: '島嶼版', metro: '捷運版', list: '清單版' };
+  const btn = document.getElementById('fbBtn');
+  btn.addEventListener('click', () => {
+    let page = '入口網站', subj = '入口網站或整體';
+    try {
+      const f = document.querySelector('.ep-practice iframe');
+      if (f) { const loc = f.contentWindow.location, file = decodeURIComponent(loc.pathname.split('/').pop()), hash = (loc.hash || '').slice(1);
+        const id = (file.match(/^([a-z]+)115010/) || [])[1]; page = file + (loc.hash || '');
+        subj = id === 'social' ? (SUBJ[hash] || '') : (SUBJ[id] || ''); }
+    } catch (e) {}
+    let view = ''; try { view = VIEW[localStorage.getItem('pe115:view')] || ''; } catch (e) {}
+    const exam = (document.getElementById('kicker') || {}).textContent || '';
+    const dev = (matchMedia('(pointer:coarse)').matches ? '觸控' : '滑鼠') + ' ' + innerWidth + '×' + innerHeight;
+    const info = [exam, view, page, dev].filter(Boolean).join('｜');
+    const q = new URLSearchParams({ usp: 'pp_url', [E_INFO]: info }); if (subj) q.set(E_SUBJECT, subj);
+    btn.href = FORM + '?' + q.toString();
+  });
+})();
+</script>
 </body>
 </html>
