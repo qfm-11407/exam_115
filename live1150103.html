@@ -1,0 +1,298 @@
+<!doctype html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>課堂即時測驗</title>
+<!--
+  段考捷運｜課堂即時測驗（學生頁）  live1150103.html
+  學生打開 live1150103.html?c=代碼（或自己輸入代碼）→ 選座號 → 作答 → 交卷。
+  題目由老師在 live_teacher1150103.html 發布，這頁只會收到這次的題目（不含正解）。
+  SERVER 是 Google Apps Script 網頁應用程式網址（…/exec），要和教師頁設定的相同。
+-->
+<style>
+:root{ --bg:#f5f6fa; --card:#fff; --ink:#1f2433; --muted:#667085; --line:#e3e6ee; --accent:#3b5bdb; --ok:#2b8a3e; --bad:#e03131; color-scheme:light }
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Noto Sans TC","Microsoft JhengHei","PingFang TC",system-ui,sans-serif;line-height:1.6}
+button,input{font:inherit}
+.wrap{max-width:760px;margin:0 auto;padding:14px 16px 110px}
+header{display:flex;align-items:center;gap:10px;margin:4px 0 12px}
+header h1{margin:0;font-size:1.2rem}
+header .who{margin-left:auto;font-weight:800;color:var(--accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px;box-shadow:0 2px 8px rgba(31,36,51,.05);margin-bottom:14px}
+.btn{border:1.5px solid var(--line);background:#fff;color:var(--ink);padding:10px 18px;border-radius:12px;cursor:pointer;font-weight:800}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.center{text-align:center}
+.codein{font-size:2.2rem;letter-spacing:.4em;text-align:center;width:220px;border:2px solid var(--line);border-radius:14px;padding:8px 0 8px .4em;font-weight:900}
+.seatgrid{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:12px}
+@media (max-width:480px){ .seatgrid{grid-template-columns:repeat(5,minmax(0,1fr))} }
+.seatgrid button{aspect-ratio:1/1;border-radius:14px;border:1.5px solid var(--line);background:#fff;font-size:1.3rem;font-weight:900;cursor:pointer;color:var(--ink)}
+.seatgrid button.taken{background:#f1f3f5;color:#adb5bd}
+.seatgrid button:hover:not(.taken){border-color:var(--accent);color:var(--accent)}
+.muted{color:var(--muted)}
+.err{color:var(--bad);font-weight:700;min-height:1.6em}
+.dots{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.dots button{width:34px;height:34px;border-radius:50%;border:1.5px solid var(--line);background:#fff;font-weight:800;cursor:pointer;color:var(--muted)}
+.dots button.ans{background:#dbe4ff;border-color:#91a7ff;color:#364fc7}
+.dots button.cur{outline:3px solid var(--accent);outline-offset:1px;color:var(--ink)}
+.dots button.r{background:#d3f9d8;border-color:#8ce99a;color:#2b8a3e}
+.dots button.w{background:#ffe3e3;border-color:#ffa8a8;color:#c92a2a}
+.qno{font-weight:900;color:var(--accent);margin-bottom:6px}
+.opts{display:grid;gap:10px;margin-top:14px}
+.opt{display:flex;gap:12px;align-items:flex-start;text-align:left;border:2px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;cursor:pointer;color:var(--ink);font-size:1.02rem;line-height:1.6}
+.opt .k{flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;background:#f1f3f5;font-weight:900}
+.opt.sel{border-color:var(--accent);background:#edf2ff}
+.opt.sel .k{background:var(--accent);color:#fff}
+.opt.right{border-color:var(--ok);background:#ebfbee}
+.opt.right .k{background:var(--ok);color:#fff}
+.opt.wrong{border-color:var(--bad);background:#fff5f5}
+.opt.wrong .k{background:var(--bad);color:#fff}
+.opt:disabled{cursor:default}
+.bar{position:fixed;left:0;right:0;bottom:0;background:rgba(255,255,255,.96);border-top:1px solid var(--line);padding:10px 16px calc(10px + env(safe-area-inset-bottom));display:flex;gap:10px;justify-content:center;align-items:center;z-index:5}
+.bar .info{color:var(--muted);font-size:.9rem;font-weight:700}
+.score{font-size:3rem;font-weight:900;color:var(--accent);line-height:1.1}
+.exp{margin-top:12px;background:#f8f9fb;border-radius:12px;padding:10px 12px;font-size:.95rem}
+.net{position:fixed;top:8px;right:8px;background:#fff3bf;color:#8a6100;font-weight:800;font-size:.85rem;padding:4px 10px;border-radius:999px;z-index:9}
+.hide{display:none!important}
+
+.qbody .ask{font-weight:700;color:var(--muted);margin:2px 0 6px}
+.qbody .stem{font-size:1.08rem;line-height:1.75}
+.qbody .phrase{font-family:"Noto Serif TC","PMingLiU",serif;font-size:30px;font-weight:700;letter-spacing:3px;text-align:center;margin:6px 0;line-height:1.5}
+.qbody .hl{color:var(--accent);border-bottom:3px solid var(--accent);padding:0 2px}
+.qbody .bl{display:inline-block;min-width:44px;text-align:center;border-bottom:2px solid #888;font-weight:700;color:#555;margin:0 3px}
+.qbody .bl.cur{background:var(--accent);color:#fff;border-radius:6px;border-bottom-color:transparent;padding:0 6px}
+.qbody u.mark{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:5px;text-decoration-color:#e8590c}
+.qbody .zhuyin{font-size:.82em;font-weight:600;color:#475569}
+.qbody .em{color:var(--accent);font-weight:700}
+.qbody .fig{margin:10px 0;overflow-x:auto;text-align:center}
+.qbody .fig svg{max-width:100%;height:auto}
+.qbody .fig table{margin:0 auto;border-collapse:collapse}
+.qbody .fig td,.qbody .fig th{border:1px solid #cbd5e1;padding:4px 8px}
+.qbody .ctx{background:#f1f5f9;border-radius:10px;padding:8px 12px;margin-bottom:8px;font-size:.95rem}
+.qbody .psg{background:#fffbeb;border:1px solid #fde68a;border-radius:12px;padding:8px 12px;margin-bottom:10px}
+.qbody .psg summary{cursor:pointer;font-weight:800}
+.qbody .psg-body{margin-top:6px;line-height:1.8;max-height:46vh;overflow:auto}
+.qbody .psg-body svg{max-width:100%;height:auto}
+.v.bpmf{font-size:22px;letter-spacing:1px}
+.v.big{font-size:24px;font-weight:700}
+.katex{font-size:1.05em}
+
+</style>
+</head>
+<body>
+<div class="net hide" id="net">⚠️ 連線不穩，答案會自動補送</div>
+<div class="wrap">
+  <header><h1>📝 課堂即時測驗</h1><span class="who" id="who"></span></header>
+
+  <section id="vCode" class="card center hide">
+    <h2 style="margin-top:0">輸入老師給的測驗代碼</h2>
+    <input class="codein" id="codeIn" inputmode="numeric" maxlength="4" autocomplete="off">
+    <div class="err" id="codeErr"></div>
+    <button class="btn pri" id="codeGo">下一步</button>
+  </section>
+
+  <section id="vSeat" class="card hide">
+    <div style="font-weight:900;font-size:1.15rem" id="seatTitle"></div>
+    <div class="muted">請點選自己的座號。灰色是已經有人登入的座號。</div>
+    <div class="seatgrid" id="seatGrid"></div>
+    <div class="err" id="seatErr"></div>
+    <div class="center"><button class="btn" id="seatBack">← 換代碼</button></div>
+  </section>
+
+  <section id="vQuiz" class="hide">
+    <div class="card" style="padding:12px 14px"><div style="font-weight:900" id="quizTitle"></div><div class="dots" id="dots" style="margin:8px 0 0"></div></div>
+    <div class="card qbody" id="qCard"></div>
+  </section>
+
+  <section id="vDone" class="hide">
+    <div class="card center">
+      <div class="muted">交卷完成</div>
+      <div class="score" id="scoreBig"></div>
+      <div id="doneMsg" class="muted"></div>
+    </div>
+    <div id="review"></div>
+  </section>
+</div>
+<div class="bar hide" id="bar">
+  <button class="btn" id="prevBtn">← 上一題</button>
+  <span class="info" id="barInfo"></span>
+  <button class="btn" id="nextBtn">下一題 →</button>
+  <button class="btn pri hide" id="subBtn">交卷</button>
+</div>
+
+<script>
+/* ===== 題目排版（教師頁、學生頁共用；建置時原樣嵌入兩個頁面） ===== */
+const QR = (() => {
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function texFallback(t) {
+    let s = t;
+    for (let i = 0; i < 4; i++) s = s.replace(/\\dfrac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)').replace(/\\frac\{([^{}]*)\}\{([^{}]*)\}/g, '($1)/($2)').replace(/\\sqrt\{([^{}]*)\}/g, '√$1').replace(/\\overline\{([^{}]*)\}/g, '$1').replace(/\\text\{([^{}]*)\}/g, '$1');
+    return esc(s.replace(/\\times/g, '×').replace(/\\neq/g, '≠').replace(/\\le/g, '≤').replace(/\\ge/g, '≥').replace(/\\pm/g, '±').replace(/\\cdot(s)?/g, '·')
+      .replace(/\\angle/g, '∠').replace(/\\triangle/g, '△').replace(/\\perp/g, '⊥').replace(/\\approx/g, '≈').replace(/\\square/g, '□').replace(/\^\\circ/g, '°')
+      .replace(/\\left|\\right|\\,|\\;/g, '').replace(/\^2/g, '²').replace(/[{}]/g, ''));
+  }
+  /* 數學：$…$ 用 KaTeX 排版（沒載入時退回純文字），[[字]] 標重點 */
+  function rich(str) {
+    return String(str == null ? '' : str).split('$').map((seg, i) => {
+      if (i % 2 === 0) return esc(seg).replace(/\[\[(.+?)\]\]/g, '<span class="em">$1</span>');
+      if (window.katex) { try { return katex.renderToString(seg, { throwOnError: false, strict: false }); } catch (e) {} }
+      return texFallback(seg);
+    }).join('');
+  }
+  const html = (q, s) => q.tx ? rich(s) : String(s == null ? '' : s);
+  const stem = q => (q.psg ? `<details class="psg" open><summary>📖 ${esc(q.psg.t || '閱讀')}</summary><div class="psg-body">${q.psg.h}</div></details>` : '')
+    + (q.ask ? `<div class="ask">${esc(q.ask)}</div>` : '') + `<div class="stem">${html(q, q.stem)}</div>` + (q.fig ? `<div class="fig">${q.fig}</div>` : '');
+  const opt = (q, k) => `<span class="v ${q.cls || ''}">${html(q, q.o[k])}</span>`;
+  const exp = (q, e) => q.tx ? String(e || '').split('\n').map(rich).join('<br>') : String(e || '').replace(/\n/g, '<br>');
+  const needsTex = qs => qs.some(q => q.tx);
+  let texP = null;
+  function loadTex() {   // KaTeX 只在有數學題時才載入
+    if (window.katex) return Promise.resolve();
+    if (texP) return texP;
+    texP = new Promise(res => {
+      const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css'; document.head.appendChild(l);
+      const s = document.createElement('script'); s.src = 'https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js'; s.onload = s.onerror = () => res(); document.head.appendChild(s);
+      setTimeout(res, 6000);
+    });
+    return texP;
+  }
+  return { esc, rich, stem, opt, exp, needsTex, loadTex };
+})();
+
+</script>
+<script>
+const SERVER = 'https://script.google.com/macros/s/AKfycbyjrUVg07tYA0cSfT2Vvq1chssysQHfiK11Cn0vfd1FfEeKEbrmbIFMNFlyhwTV-pIr/exec';   // Apps Script 網頁應用程式網址（…/exec）
+const $ = id => document.getElementById(id), esc = QR.esc;
+const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : v; } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, v); } catch (e) {} }, del(k) { try { localStorage.removeItem(k); } catch (e) {} } };
+const server = () => (new URLSearchParams(location.search).get('s')) || (SERVER.startsWith('http') ? SERVER : LS.get('live:server', ''));
+let DEV = LS.get('live:dev', ''); if (!DEV) { DEV = Math.random().toString(36).slice(2) + Date.now().toString(36); LS.set('live:dev', DEV); }
+async function api(action, data = {}) {
+  const r = await fetch(server(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify(Object.assign({ action, dev: DEV }, data)) });
+  const j = await r.json(); if (!j.ok) { const e = new Error(j.error); e.code = j.error; throw e; } return j;
+}
+const MSG = { no_session: '找不到這個代碼，請再確認一次', taken: '這個座號已經有人登入了', closed: '老師已經結束這次作答', bad_seat: '座號不對', kicked: '老師清除了你的登入，請重新選座號' };
+const msg = e => MSG[e.code] || '連線失敗，請稍後再試';
+function show(v) { ['vCode', 'vSeat', 'vQuiz', 'vDone'].forEach(x => $(x).classList.toggle('hide', x !== v)); $('bar').classList.toggle('hide', v !== 'vQuiz'); window.scrollTo(0, 0); }
+
+let CODE = null, SEAT = null, Q = [], ANS = [], CUR = 0, OPEN = true, RETRY = false, ATT = 1, TITLE = '', pingT = null;
+const saveKey = () => 'live:' + CODE;
+
+/* ---------- 代碼 ---------- */
+$('codeIn').oninput = () => { $('codeIn').value = $('codeIn').value.replace(/\D/g, '').slice(0, 4); $('codeErr').textContent = ''; if ($('codeIn').value.length === 4) $('codeGo').click(); };
+$('codeGo').onclick = () => { const c = $('codeIn').value; if (!/^\d{4}$/.test(c)) { $('codeErr').textContent = '代碼是 4 位數字'; return; } goSeats(c); };
+async function goSeats(c) {
+  $('codeErr').textContent = '';
+  try {
+    const r = await api('s_seats', { code: c }); CODE = c;
+    const saved = JSON.parse(LS.get(saveKey(), 'null'));
+    if (saved && saved.seat) return join(saved.seat, false, true);
+    $('seatTitle').textContent = `${r.title}（${r.subject}・${r.n} 題）`;
+    $('seatGrid').innerHTML = Array.from({ length: r.seats }, (_, i) => i + 1).map(n => `<button class="${r.taken.includes(n) ? 'taken' : ''}" data-n="${n}">${n}</button>`).join('');
+    $('seatErr').textContent = r.open ? '' : '老師已經結束這次作答';
+    show('vSeat');
+  } catch (e) { show('vCode'); $('codeIn').value = c; $('codeErr').textContent = msg(e); }
+}
+$('seatBack').onclick = () => { show('vCode'); $('codeIn').value = ''; $('codeIn').focus(); };
+$('seatGrid').onclick = e => {
+  const b = e.target.closest('[data-n]'); if (!b) return; const n = +b.dataset.n;
+  if (b.classList.contains('taken')) { if (confirm(`${n} 號已經有人登入。\n如果你就是 ${n} 號、只是換了裝置或重新整理，按「確定」接著作答；\n如果不是你，請按「取消」選自己的座號。`)) join(n, true); return; }
+  if (confirm(`你是 ${n} 號嗎？`)) join(n, false);
+};
+async function join(n, force, silent) {
+  try {
+    const r = await api('s_join', { code: CODE, seat: n, force: !!force });
+    SEAT = n; load(r);
+    LS.set(saveKey(), JSON.stringify({ seat: n })); history.replaceState(null, '', '?c=' + CODE + (new URLSearchParams(location.search).get('s') ? '&s=' + encodeURIComponent(server()) : ''));
+    $('who').textContent = `${n} 號`;
+    if (QR.needsTex(Q)) await QR.loadTex();
+    if (r.submitted) return done(r);
+    CUR = Math.max(0, ANS.findIndex(a => a == null)); renderQ(); show('vQuiz'); startPing();
+  } catch (e) {
+    if (silent) { LS.del(saveKey()); return goSeats(CODE); }
+    $('seatErr').textContent = msg(e); if (e.code === 'taken') goSeats(CODE);
+  }
+}
+
+function load(r) {
+  Q = r.questions; ANS = Q.map((_, i) => r.answers[i] != null ? r.answers[i] : null); OPEN = r.open; RETRY = !!r.retry; ATT = r.attempt || 1; TITLE = r.title; SHOWN = '';
+  $('quizTitle').textContent = TITLE + (ATT > 1 ? `　・第 ${ATT} 次測驗` : '');
+}
+/* ---------- 作答 ---------- */
+function renderQ() {
+  const q = Q[CUR], a = ANS[CUR];
+  $('qCard').innerHTML = `<div class="qno">第 ${CUR + 1} 題 / 共 ${Q.length} 題</div>${QR.stem(q)}<div class="opts">${q.o.map((o, k) => `<button class="opt ${a === k ? 'sel' : ''}" data-k="${k}"><span class="k">${'ABCD'[k] || k + 1}</span>${QR.opt(q, k)}</button>`).join('')}</div>`;
+  $('dots').innerHTML = Q.map((_, i) => `<button class="${ANS[i] != null ? 'ans' : ''} ${i === CUR ? 'cur' : ''}" data-i="${i}">${i + 1}</button>`).join('');
+  const left = ANS.filter(x => x == null).length;
+  $('barInfo').textContent = left ? `還有 ${left} 題沒作答` : '全部作答完畢';
+  $('prevBtn').disabled = CUR === 0;
+  $('nextBtn').classList.toggle('hide', CUR === Q.length - 1); $('subBtn').classList.toggle('hide', CUR !== Q.length - 1 && left > 0);
+}
+$('qCard').onclick = e => {
+  const b = e.target.closest('.opt'); if (!b) return; if (!OPEN) { alert('老師已經結束這次作答'); return; }
+  ANS[CUR] = +b.dataset.k; renderQ(); send(CUR);
+  if (CUR < Q.length - 1) setTimeout(() => { CUR++; renderQ(); window.scrollTo(0, 0); }, 350);
+};
+$('dots').onclick = e => { const b = e.target.closest('[data-i]'); if (b && !$('vQuiz').classList.contains('hide')) { CUR = +b.dataset.i; renderQ(); window.scrollTo(0, 0); } };
+$('prevBtn').onclick = () => { if (CUR > 0) { CUR--; renderQ(); window.scrollTo(0, 0); } };
+$('nextBtn').onclick = () => { if (CUR < Q.length - 1) { CUR++; renderQ(); window.scrollTo(0, 0); } };
+/* 每答一題就送出；失敗時記在待送清單，連線恢復後補送 */
+const PEND = new Set();
+async function send(i) {
+  PEND.add(i);
+  try { await api('s_answer', { code: CODE, seat: SEAT, i, choice: ANS[i], attempt: ATT }); PEND.delete(i); $('net').classList.add('hide'); }
+  catch (e) { if (e.code === 'kicked') return kicked(); if (e.code === 'closed') { OPEN = false; return; } if (e.code === 'old_attempt' || e.code === 'submitted') { PEND.delete(i); return; } $('net').classList.remove('hide'); }
+}
+function startPing() {
+  clearInterval(pingT);
+  pingT = setInterval(async () => {
+    if (document.hidden) return;
+    try { [...PEND].forEach(send); const r = await api('s_ping', { code: CODE, seat: SEAT }); OPEN = r.open; RETRY = !!r.retry; $('net').classList.add('hide');
+      if (r.score != null && !$('vDone').classList.contains('hide')) done(r);
+      if (!OPEN && !$('vQuiz').classList.contains('hide')) { alert('老師已經結束作答，系統會幫你交卷。'); submit(true); } }
+    catch (e) { if (e.code === 'kicked') kicked(); else $('net').classList.remove('hide'); }
+  }, 20000);
+}
+function kicked() { clearInterval(pingT); LS.del(saveKey()); alert(MSG.kicked); goSeats(CODE); }
+$('subBtn').onclick = () => submit(false);
+async function submit(auto) {
+  const left = ANS.filter(x => x == null).length;
+  if (!auto && !confirm(left ? `還有 ${left} 題沒作答，確定要交卷嗎？` : '確定要交卷嗎？交卷後就不能修改了。')) return;
+  $('subBtn').disabled = true;
+  try { const r = await api('s_submit', { code: CODE, seat: SEAT, answers: ANS, attempt: ATT }); done(r); }
+  catch (e) { alert(msg(e) + '，請再按一次交卷'); }
+  finally { $('subBtn').disabled = false; }
+}
+let SHOWN = '';
+function done(r) {
+  if (r.retry != null) RETRY = !!r.retry; if (r.open != null) OPEN = r.open;
+  const full = r.score === r.n, sig = [r.score, r.showAns, !!r.keys, RETRY, OPEN, ATT].join('|'); if (sig === SHOWN && !$('vDone').classList.contains('hide')) return; SHOWN = sig;
+  show('vDone'); startPing();
+  $('scoreBig').textContent = `${full ? '🎉 ' : ''}${r.score} / ${r.n}`;
+  $('doneMsg').innerHTML = (ATT > 1 ? `第 ${ATT} 次測驗。` : '') + (full ? '全部答對，太棒了！' : RETRY && OPEN ? '還沒全對，可以再測一次：會重新抽題，題目和選項順序也會不一樣。' : '')
+    + (full || (RETRY && OPEN) ? '<br>' : '') + (r.showAns ? '下面是每一題的正解與解析。' : '老師開放後，這裡會出現正解與解析（不用重新整理）。')
+    + (!full && RETRY && OPEN ? '<div style="margin-top:12px"><button class="btn pri" id="retryBtn">🔁 再測一次</button></div>' : '');
+  if (!r.showAns || !r.keys) { $('review').innerHTML = ''; return; }
+  $('review').innerHTML = Q.map((q, i) => {
+    const a = ANS[i], k = r.keys[i];
+    return `<div class="card qbody"><div class="qno">第 ${i + 1} 題　${a === k ? '<span style="color:var(--ok)">✔ 答對</span>' : a == null ? '<span style="color:var(--bad)">未作答</span>' : '<span style="color:var(--bad)">✘ 答錯</span>'}</div>${QR.stem(q)}
+      <div class="opts">${q.o.map((o, j) => `<button class="opt ${j === k ? 'right' : j === a ? 'wrong' : ''}" disabled><span class="k">${'ABCD'[j] || j + 1}</span>${QR.opt(q, j)}</button>`).join('')}</div>
+      ${r.exps && r.exps[i] ? `<div class="exp">💡 ${QR.exp(q, r.exps[i])}</div>` : ''}</div>`;
+  }).join('');
+}
+
+document.addEventListener('click', async e => {
+  if (e.target.id !== 'retryBtn') return; e.target.disabled = true;
+  try { const r = await api('s_retry', { code: CODE, seat: SEAT }); load(r); if (QR.needsTex(Q)) await QR.loadTex();
+    if (r.submitted) return done(r); CUR = 0; renderQ(); show('vQuiz'); }
+  catch (er) { alert(er.code === 'no_retry' ? '老師沒有開放再測一次' : er.code === 'closed' ? MSG.closed : msg(er)); e.target.disabled = false; }
+});
+/* ---------- 開始 ---------- */
+(() => {
+  if (!server()) { show('vCode'); $('codeErr').textContent = '這個網頁還沒設定後端網址，請告訴老師'; return; }
+  const c = new URLSearchParams(location.search).get('c');
+  if (c && /^\d{4}$/.test(c)) goSeats(c); else { show('vCode'); $('codeIn').focus(); }
+})();
+</script>
+</body>
+</html>
